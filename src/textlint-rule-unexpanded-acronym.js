@@ -14,10 +14,9 @@ const defaultOptions = {
 /*
 Step
 
-1. Collect Acronym => `acronymList`
+1. Record the first occurrence of each acronym in `acronymLocations`
 2. Collect original words of Acronym => `expandedAcronymList`
-3. expandedAcronymList.includes(acronymList)
-    - Not found Acronym and throw error
+3. Report each acronym that was not expanded anywhere in the document
  */
 module.exports = function (context, options = {}) {
     const minAcronymLength = options.min_acronym_len || defaultOptions.min_acronym_len;
@@ -25,8 +24,7 @@ module.exports = function (context, options = {}) {
     const ignoreAcronymList = options.ignore_acronyms || defaultOptions.ignore_acronyms;
     const acronymJoiningWords = options.acronymJoiningWords || defaultOptions.acronymJoiningWords;
     const { Syntax, RuleError, report, getSource } = context;
-    // pickup acronyms
-    const acronymList = [];
+    const acronymLocations = new Map();
     // original words in document
     const expandedAcronymList = [];
     const isWordSatisfy = (word) => {
@@ -42,15 +40,18 @@ module.exports = function (context, options = {}) {
             const text = getSource(node);
             const words = text.split(/\b/);
             const acronymCreator = new AcronymCreator();
+            let offset = 0;
             words.forEach((word) => {
+                const index = offset;
+                offset += word.length;
                 if (word.trim().length === 0) {
                     return;
                 }
                 if (isAllCapitals(word)) {
                     // collect Acronym
                     var isOk = isWordSatisfy(word) && !includes(ignoreAcronymList, word);
-                    if (isOk && !includes(acronymList, word)) {
-                        acronymList.push(word);
+                    if (isOk && !acronymLocations.has(word)) {
+                        acronymLocations.set(word, { node, index });
                     }
                 } else if (isCapitalized(word)) {
                     // Add temporarySequence
@@ -79,13 +80,15 @@ module.exports = function (context, options = {}) {
                 });
             }
         },
-        [Syntax.Document + ":exit"](node) {
-            acronymList.forEach((acronym) => {
+        [Syntax.Document + ":exit"]() {
+            acronymLocations.forEach(({ node, index }, acronym) => {
                 // not found acronym in document
                 if (!includes(expandedAcronymList, acronym)) {
                     report(
                         node,
-                        new RuleError(`"${acronym}" is unexpanded acronym. What does "${acronym}" stand for?`)
+                        new RuleError(`"${acronym}" is unexpanded acronym. What does "${acronym}" stand for?`, {
+                            index,
+                        })
                     );
                 }
             });
