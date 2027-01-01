@@ -43,6 +43,18 @@ Enter the Amazon Resource Names(ARN) for the Lambda you created in the setting
     ],
     invalid: [
         {
+            text: "first paragraph.\n\nUse ABCDE with ABC and XYZ.\nCheck ABC again.",
+            options: { ignore_acronyms: ["ABCDE"] },
+            errors: [
+                { message: `"ABC" is unexpanded acronym. What does "ABC" stand for?`, line: 3, column: 16 },
+                { message: `"XYZ" is unexpanded acronym. What does "XYZ" stand for?`, line: 3, column: 24 },
+            ],
+        },
+        {
+            text: "use `CPU`, then **CPU**.",
+            errors: [{ message: `"CPU" is unexpanded acronym. What does "CPU" stand for?`, line: 1, column: 19 }],
+        },
+        {
             text: "WHO",
             errors: [{ message: `"WHO" is unexpanded acronym. What does "WHO" stand for?` }],
         },
